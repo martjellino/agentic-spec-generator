@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Spec Generator | Agentic Workflow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+        .markdown-content pre { background: #1e293b; color: #f8fafc; padding: 1.5rem; border-radius: 0.75rem; overflow-x: auto; margin: 1rem 0; font-size: 0.875rem; }
+        .markdown-content code { color: #f472b6; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+        
+        /* Timeline Styles */
+        .timeline-item { position: relative; padding-left: 2.5rem; padding-bottom: 2rem; }
+        .timeline-item:last-child { padding-bottom: 0; }
+        .timeline-item::before { content: ''; position: absolute; left: 0.725rem; top: 1.5rem; height: calc(100% - 1.25rem); width: 2px; background: #e2e8f0; transition: background 0.5s ease; }
+        .timeline-item:last-child::before { display: none; }
+        .timeline-dot { position: absolute; left: 0; top: 0.25rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 2px solid #e2e8f0; background: white; z-index: 10; transition: all 0.5s ease; display: flex; align-items: center; justify-content: center; }
+        
+        .step-completed .timeline-dot { background: #22c55e; border-color: #22c55e; color: white; }
+        .step-completed::before { background: #22c55e; }
+        .step-active .timeline-dot { border-color: #3b82f6; border-width: 4px; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15); animation: pulse 2s infinite; }
+        .step-active .timeline-content { color: #1e293b; font-weight: 600; }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4); }
+            70% { box-shadow: 0 0 0 8px rgba(59, 130, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+
+        .gradient-text { background: linear-gradient(135deg, #1e293b 0%, #3b82f6 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    </style>
+</head>
+<body class="bg-[#f8fafc] min-h-screen text-slate-900">
+    <div class="max-w-4xl mx-auto px-4 py-16">
+        <header class="text-center mb-12">
+            <h1 class="text-5xl font-extrabold mb-4 tracking-tight gradient-text">AI Spec Generator</h1>
+            <p class="text-lg text-slate-500 max-w-2xl mx-auto leading-relaxed">
+                Transform your feature ideas into production-ready technical specifications using a multi-agent orchestrated workflow.
+            </p>
+        </header>
+
+        <!-- Input Section -->
+        <div class="glass border border-slate-200/60 rounded-3xl p-8 shadow-xl shadow-slate-200/50 mb-10 transition-all hover:shadow-2xl hover:shadow-slate-200/60">
+            <div class="flex items-center justify-between mb-4">
+                <label class="text-sm font-bold text-slate-700 uppercase tracking-widest">Start a new project</label>
+                <div class="flex gap-2">
+                    <button onclick="fillExample('saas')" class="px-3 py-1.5 rounded-full bg-blue-50 text-blue-600 text-[10px] font-bold uppercase tracking-wider hover:bg-blue-100 transition">SaaS</button>
+                    <button onclick="fillExample('fintech')" class="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-600 text-[10px] font-bold uppercase tracking-wider hover:bg-emerald-100 transition">FinTech</button>
+                    <button onclick="fillExample('logistics')" class="px-3 py-1.5 rounded-full bg-purple-50 text-purple-600 text-[10px] font-bold uppercase tracking-wider hover:bg-purple-100 transition">Logistics</button>
+                </div>
+            </div>
+            
+            <textarea id="ideaInput" rows="4" class="w-full bg-white/50 border border-slate-200 rounded-2xl p-5 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all resize-none text-slate-800 placeholder:text-slate-400" placeholder="e.g., A real-time collaborative task manager with recurring tasks and AI prioritization..."></textarea>
+            
+            <button id="submitBtn" class="mt-6 w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-4 px-8 rounded-2xl shadow-lg shadow-slate-900/20 transition-all active:scale-[0.98] flex items-center justify-center gap-2 group">
+                <span id="btnText">Generate Technical Specification</span>
+                <svg id="btnIcon" class="w-5 h-5 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path></svg>
+            </button>
+        </div>
+
+        <!-- Progress Section -->
+        <div id="progressSection" class="hidden glass border border-slate-200/60 rounded-3xl p-8 shadow-xl shadow-slate-200/50 mb-10">
+            <div class="flex items-center justify-between mb-8 pb-4 border-b border-slate-100">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">Workflow Execution</h2>
+                    <p id="progressText" class="text-sm text-slate-500 mt-1">Initializing agents and environment...</p>
+                </div>
+                <div id="statusBadge" class="px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-[0.2em] bg-blue-50 text-blue-600 border border-blue-100">
+                    PENDING
+                </div>
+            </div>
+
+            <div class="px-4">
+                <!-- Step 1 -->
+                <div id="stepContainer1" class="timeline-item">
+                    <div id="stepDot1" class="timeline-dot"></div>
+                    <div class="timeline-content">
+                        <h3 class="text-sm font-bold text-slate-800">Requirements Analysis</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Refining the initial idea into structured requirements.</p>
+                    </div>
+                </div>
+                <!-- Step 2 -->
+                <div id="stepContainer2" class="timeline-item">
+                    <div id="stepDot2" class="timeline-dot"></div>
+                    <div class="timeline-content">
+                        <h3 class="text-sm font-bold text-slate-800">Architecture Design</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Mapping out system components and interactions.</p>
+                    </div>
+                </div>
+                <!-- Step 3 -->
+                <div id="stepContainer3" class="timeline-item">
+                    <div id="stepDot3" class="timeline-dot"></div>
+                    <div class="timeline-content">
+                        <h3 class="text-sm font-bold text-slate-800">Data Modeling</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Designing schemas and entity relationships.</p>
+                    </div>
+                </div>
+                <!-- Step 4 -->
+                <div id="stepContainer4" class="timeline-item">
+                    <div id="stepDot4" class="timeline-dot"></div>
+                    <div class="timeline-content">
+                        <h3 class="text-sm font-bold text-slate-800">Roadmap Generation</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Phasing the implementation for development.</p>
+                    </div>
+                </div>
+                <!-- Step 5 -->
+                <div id="stepContainer5" class="timeline-item">
+                    <div id="stepDot5" class="timeline-dot"></div>
+                    <div class="timeline-content">
+                        <h3 class="text-sm font-bold text-slate-800">Final Specification</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Consolidating all outputs into a final document.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Result Section -->
+        <div id="resultSection" class="hidden">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-3xl font-extrabold text-slate-900 tracking-tight">Final Specification</h2>
+                <button onclick="copyResult()" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 transition-colors shadow-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                    Copy Markdown
+                </button>
+            </div>
+            <div id="resultContent" class="glass border border-slate-200/60 rounded-3xl p-10 shadow-xl shadow-slate-200/50 markdown-content whitespace-pre-wrap text-slate-800 leading-relaxed font-normal">
+                <!-- Result will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ideaInput = document.getElementById('ideaInput');
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const btnIcon = document.getElementById('btnIcon');
+        const progressSection = document.getElementById('progressSection');
+        const statusBadge = document.getElementById('statusBadge');
+        const progressText = document.getElementById('progressText');
+        const resultSection = document.getElementById('resultSection');
+        const resultContent = document.getElementById('resultContent');
+        
+        const stepContainers = [
+            document.getElementById('stepContainer1'),
+            document.getElementById('stepContainer2'),
+            document.getElementById('stepContainer3'),
+            document.getElementById('stepContainer4'),
+            document.getElementById('stepContainer5')
+        ];
+        const stepDots = [
+            document.getElementById('stepDot1'),
+            document.getElementById('stepDot2'),
+            document.getElementById('stepDot3'),
+            document.getElementById('stepDot4'),
+            document.getElementById('stepDot5')
+        ];
+
+        let pollingInterval = null;
+
+        submitBtn.addEventListener('click', async () => {
+            const idea = ideaInput.value.trim();
+            if (!idea) return alert('Please enter an idea.');
+
+            // UI Reset
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            btnText.innerText = 'Processing...';
+            btnIcon.classList.add('hidden');
+            
+            progressSection.classList.remove('hidden');
+            resultSection.classList.add('hidden');
+            
+            // Reset Timeline
+            stepContainers.forEach(c => c.classList.remove('step-active', 'step-completed'));
+            stepDots.forEach(d => d.innerHTML = '');
+            
+            try {
+                const response = await fetch('/tasks/generate-spec', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ idea })
+                });
+                const data = await response.json();
+                startPolling(data.task_id);
+            } catch (err) {
+                alert('Error starting task.');
+                resetButton();
+            }
+        });
+
+        function resetButton() {
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            btnText.innerText = 'Generate Technical Specification';
+            btnIcon.classList.remove('hidden');
+        }
+
+        function startPolling(taskId) {
+            progressText.innerText = 'Agents are working... this may take a minute.';
+            pollingInterval = setInterval(async () => {
+                try {
+                    const response = await fetch(`/tasks/${taskId}`);
+                    const data = await response.json();
+                    
+                    statusBadge.innerText = data.status;
+                    
+                    if (data.status === 'SUCCESS') {
+                        clearInterval(pollingInterval);
+                        displayResult(data.result);
+                    } else if (data.status === 'FAILURE') {
+                        clearInterval(pollingInterval);
+                        alert('Task failed.');
+                        resetButton();
+                        statusBadge.className = 'px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-[0.2em] bg-red-50 text-red-600 border border-red-100';
+                    } else if (data.status === 'STARTED' || data.status === 'PENDING') {
+                        // Estimate progress based on data fields presence
+                        if (data.result) {
+                            const fields = ['refined_requirements', 'architecture_design', 'data_model', 'roadmap', 'final_specification'];
+                            let completedIdx = -1;
+                            
+                            fields.forEach((f, idx) => {
+                                if (data.result[f]) {
+                                    stepContainers[idx].classList.remove('step-active');
+                                    stepContainers[idx].classList.add('step-completed');
+                                    stepDots[idx].innerHTML = '<svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>';
+                                    completedIdx = idx;
+                                }
+                            });
+                            
+                            const stepNames = ['Analyzing Requirements', 'Designing Architecture', 'Modeling Data', 'Generating Roadmap', 'Final Review'];
+                            if (completedIdx < 4) {
+                                const activeIdx = completedIdx + 1;
+                                stepContainers[activeIdx].classList.add('step-active');
+                                progressText.innerText = `Current Step: ${stepNames[activeIdx]}...`;
+                            }
+                        }
+                    }
+                } catch (err) {
+                    console.error('Polling error', err);
+                }
+            }, 2000);
+        }
+
+        const examples = {
+            saas: 'A real-time collaborative dashboard for digital marketing agencies. It should allow teams to see live performance data from Google Ads and Meta Ads on a shared canvas. Key features include a "Magic Drilldown" powered by AI to explain sudden drops in traffic, a drag-and-drop report builder, and a team chat overlay.',
+            fintech: 'A decentralized peer-to-peer lending platform for renewable energy projects. Users can invest small amounts (micro-investing) into specific solar or wind projects. I need a robust internal wallet system, automatic monthly yield distribution logic, and a legal compliance audit log for every transaction.',
+            logistics: 'An intelligent warehouse management system (WMS) that uses AI to optimize worker picking paths. The system should integrate with IoT sensors on shelves to detect low stock in real-time and automatically generate purchase orders for suppliers when stock hits a certain "smart" threshold.'
+        };
+
+        function fillExample(key) {
+            ideaInput.value = examples[key];
+            ideaInput.focus();
+        }
+
+        function displayResult(result) {
+            resetButton();
+            progressText.innerText = 'All agents have completed their work!';
+            
+            stepContainers.forEach((c, idx) => {
+                c.classList.remove('step-active');
+                c.classList.add('step-completed');
+                stepDots[idx].innerHTML = '<svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>';
+            });
+
+            statusBadge.innerText = 'COMPLETED';
+            statusBadge.className = 'px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-[0.2em] bg-emerald-50 text-emerald-600 border border-emerald-100';
+            
+            resultSection.classList.remove('hidden');
+            resultContent.innerText = result.final_specification;
+            resultSection.scrollIntoView({ behavior: 'smooth' });
+
+            confetti({
+                particleCount: 150,
+                spread: 70,
+                origin: { y: 0.6 },
+                colors: ['#3b82f6', '#10b981', '#6366f1']
+            });
+        }
+
+        function copyResult() {
+            navigator.clipboard.writeText(resultContent.innerText);
+            alert('Copied to clipboard!');
+        }
+    </script>
+</body>
+</html>
